@@ -17,18 +17,29 @@
 #
 # Optional: "contains" list shown in the Details popup.
 
-import sys
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QScrollArea, QTabWidget, QLineEdit,
-    QPlainTextEdit, QFrame, QMessageBox, QSizePolicy,
-)
-from PySide6.QtCore import Qt, Signal, QObject, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QIcon, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 # ── Style constants ────────────────────────────────────────────────────────
 
@@ -137,7 +148,7 @@ def _load_logo(size: int) -> QPixmap:
                      Qt.TransformationMode.SmoothTransformation)
 
 PROTON_PASS_URL     = "https://proton.me/download/pass/linux/proton-pass-1.34.2-1.x86_64.rpm"
-JETBRAINS_TOOLBOX_URL = "https://data.services.jetbrains.com/products/download?platform=linux&code=TBA"
+PYCHARM_CE_URL = "https://data.services.jetbrains.com/products/download?platform=linux&code=PCC"
 APPIMAGELAUNCHER_URL = "https://github.com/TheAssassin/AppImageLauncher/releases/download/v3.0.0-beta-3/appimagelauncher_3.0.0-beta-2-gha287.96cb937_x86_64.rpm"
 HEROIC_URL          = "https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/releases/download/v2.19.1/Heroic-2.19.1-linux-x86_64.AppImage"
 CURSEFORGE_URL      = "https://curseforge.overwolf.com/downloads/curseforge-latest-linux.AppImage"
@@ -251,6 +262,8 @@ FEATURES = [
         "remove":  [["remove_pkg", "proton-pass"]],
         "check":   {"kind": "rpm", "pkg": "proton-pass"},
     },
+    {"id": "flatpak_bitwarden", "name": "🔐 Bitwarden (Flatpak)", "desc": "Free, open-source password manager",
+     "check": {"kind": "flatpak", "appid": "com.bitwarden.desktop"}},
     {
         "id": "tailscale",
         "name": "🌐 Tailscale",
@@ -295,6 +308,11 @@ FEATURES = [
         "install": [["install_url_rpm", APPIMAGELAUNCHER_URL]],
         "remove":  [["remove_pkg", "appimagelauncher"]],
         "check":   {"kind": "rpm", "pkg": "appimagelauncher"},
+        "post_install_note": (
+            "AppImageLauncher is installed.\n\n"
+            "⚠️  A reboot (or log out and back in) is required for AppImages to be "
+            "integrated into your application menu."
+        ),
     },
     {
         "id": "heroic_appimage",
@@ -304,6 +322,11 @@ FEATURES = [
                     ["install_appimage", HEROIC_URL, "Heroic-2.19.1-linux-x86_64.AppImage"]],
         "remove":  [["remove_appimage_glob", "*Heroic*.AppImage"]],
         "check":   {"kind": "appimage_glob", "pattern": "*Heroic*.AppImage"},
+        "post_install_note": (
+            "Heroic Games Launcher has been downloaded.\n\n"
+            "⚠️  A reboot (or log out and back in) is required for it to appear "
+            "in your application menu."
+        ),
     },
     {
         "id": "curseforge_appimage",
@@ -314,10 +337,17 @@ FEATURES = [
         "remove":  [["remove_appimage_glob", "*curse*forge*.AppImage"]],
         "check":   {"kind": "appimage_glob_any",
                     "patterns": ["*curse*forge*.AppImage", "*Curse*Forge*.AppImage"]},
+        "post_install_note": (
+            "CurseForge has been downloaded.\n\n"
+            "⚠️  A reboot (or log out and back in) is required for it to appear "
+            "in your application menu."
+        ),
     },
     {"id": "input_remapper", "name": "🕹️ Input Remapper", "desc": "Remap keyboard, mouse and gamepad inputs",
      "install": [["install_pkg", "input-remapper"]], "remove": [["remove_pkg", "input-remapper"]],
      "check": {"kind": "rpm", "pkg": "input-remapper"}},
+    {"id": "flatpak_bottles",    "name": "🍾 Bottles (Flatpak)",    "desc": "Run Windows apps and games in isolated Wine environments",
+     "check": {"kind": "flatpak", "appid": "com.usebottles.bottles"}},
     {"id": "flatpak_protonupqt", "name": "⬆️ ProtonUp-Qt (Flatpak)", "desc": "Install and manage Proton-GE and Wine-GE versions",
      "check": {"kind": "flatpak", "appid": "net.davidotek.pupgui2"}},
     {"id": "flatpak_prismlauncher", "name": "⛏️ Prism Launcher (Flatpak)", "desc": "Mod-friendly Minecraft launcher",
@@ -347,9 +377,7 @@ FEATURES = [
     {"id": "btrfs_assistant", "name": "🗂️ Btrfs Assistant", "desc": "GUI tools for Btrfs snapshot management",
      "install": [["install_pkg", "btrfs-assistant"]], "remove": [["remove_pkg", "btrfs-assistant"]],
      "check": {"kind": "rpm", "pkg": "btrfs-assistant"}},
-    {"id": "kdeconnect", "name": "📱 KDE Connect",  "desc": "Link your Android or iOS phone to your KDE desktop",
-     "install": [["install_pkg", "kdeconnect"]], "remove": [["remove_pkg", "kdeconnect"]],
-     "check": {"kind": "rpm", "pkg": "kdeconnect"}},
+
     {"id": "piper",      "name": "🖱️ Piper",        "desc": "GUI for configuring gaming mice via libratbag",
      "install": [["install_pkg", "piper"]], "remove": [["remove_pkg", "piper"]],
      "check": {"kind": "rpm", "pkg": "piper"}},
@@ -361,6 +389,8 @@ FEATURES = [
     {"id": "flatpak_warehouse", "name": "🏪 Warehouse (Flatpak)", "desc": "Browse and manage all installed Flatpaks",
      "check": {"kind": "flatpak", "appid": "io.github.flattool.Warehouse"}},
     # ── MEDIA & UTILITIES ───────────────────────────────────────────────────
+    {"id": "flatpak_handbrake",  "name": "🎞️ HandBrake (Flatpak)",  "desc": "Video transcoder — convert and compress video files",
+     "check": {"kind": "flatpak", "appid": "fr.handbrake.ghb"}},
     {"id": "obs_studio",      "name": "📺 OBS Studio",  "desc": "Recording and streaming studio",
      "install": [["install_pkg", "obs-studio"]], "remove": [["remove_pkg", "obs-studio"]],
      "check": {"kind": "rpm", "pkg": "obs-studio"}},
@@ -372,7 +402,7 @@ FEATURES = [
      "check": {"kind": "rpm", "pkg": "easyeffects"}},
     {"id": "pulsemeeter_audio", "name": "🔊 Pulsemeeter", "desc": "Advanced audio routing controls",
      "install": [["install_pulsemeeter"]], "remove": [["remove_pulsemeeter"]],
-     "check": {"kind": "rpm", "pkg": "pulsemeeter"}},
+     "check": {"kind": "python_module", "module": "pulsemeeter"}},
     {"id": "flameshot",       "name": "📸 Flameshot",    "desc": "Screenshot tool with annotation support",
      "install": [["install_pkg", "flameshot"]], "remove": [["remove_pkg", "flameshot"]],
      "check": {"kind": "rpm", "pkg": "flameshot"}},
@@ -392,6 +422,10 @@ FEATURES = [
         "check":   {"kind": "repo_and_pkg", "repo_prefix": "code",
                     "repo_file": "/etc/yum.repos.d/vscode.repo", "pkg": "code"},
     },
+    {"id": "flatpak_thunderbird",  "name": "🦅 Thunderbird (Flatpak)",  "desc": "Mozilla email and calendar client",
+     "check": {"kind": "flatpak", "appid": "org.mozilla.Thunderbird"}},
+    {"id": "flatpak_localsend",   "name": "📡 LocalSend (Flatpak)",   "desc": "Open-source AirDrop alternative for local network file sharing",
+     "check": {"kind": "flatpak", "appid": "org.localsend.localsend_app"}},
     {"id": "flatpak_spotify",     "name": "🎵 Spotify (Flatpak)",     "desc": "Music streaming app",
      "check": {"kind": "flatpak", "appid": "com.spotify.Client"}},
     {"id": "discord",             "name": "💬 Discord",               "desc": "Voice and chat — ⚠️ RPM Fusion Non-Free must be installed first",
@@ -404,8 +438,10 @@ FEATURES = [
      "check": {"kind": "flatpak", "appid": "com.slack.Slack"}},
     {"id": "flatpak_mattermost",  "name": "🗨️ Mattermost (Flatpak)",  "desc": "Self-hosted team chat",
      "check": {"kind": "flatpak", "appid": "com.mattermost.Desktop"}},
-    {"id": "flatpak_libreoffice", "name": "📄 LibreOffice (Flatpak)", "desc": "Full office suite",
+    {"id": "flatpak_libreoffice",  "name": "📄 LibreOffice (Flatpak)",  "desc": "Full office suite",
      "check": {"kind": "flatpak", "appid": "org.libreoffice.LibreOffice"}},
+    {"id": "flatpak_onlyoffice", "name": "📄 ONLYOFFICE (Flatpak)", "desc": "MS Office-compatible office suite",
+     "check": {"kind": "flatpak", "appid": "org.onlyoffice.desktopeditors"}},
     {"id": "flatpak_gimp",        "name": "🖌️ GIMP (Flatpak)",        "desc": "GNU Image Manipulation Program",
      "check": {"kind": "flatpak", "appid": "org.gimp.GIMP"}},
     {"id": "flatpak_kdenlive",    "name": "🎬 Kdenlive (Flatpak)",    "desc": "Open-source video editor",
@@ -413,16 +449,16 @@ FEATURES = [
     {"id": "flatpak_signal",      "name": "🔒 Signal (Flatpak)",      "desc": "Secure end-to-end encrypted messaging",
      "check": {"kind": "flatpak", "appid": "org.signal.Signal"}},
     {"id": "flatpak_element",     "name": "💬 Element (Flatpak)",     "desc": "Matrix / Element chat client (self-hostable)",
-     "check": {"kind": "flatpak", "appid": "io.element.Element"}},
+     "check": {"kind": "flatpak", "appid": "im.riot.Riot"}},
     {"id": "flatpak_telegram",    "name": "✈️ Telegram (Flatpak)",    "desc": "Telegram desktop messaging app",
      "check": {"kind": "flatpak", "appid": "org.telegram.desktop"}},
     {
-        "id": "jetbrains_toolbox",
-        "name": "🧰 JetBrains Toolbox",
-        "desc": "Manage all JetBrains IDEs (PyCharm, IntelliJ, Rider…) from one launcher",
-        "install": [["install_jetbrains_toolbox"]],
-        "remove":  [["remove_jetbrains_toolbox"]],
-        "check":   {"kind": "file", "path": "/usr/local/bin/jetbrains-toolbox"},
+        "id": "pycharm_ce",
+        "name": "🐍 PyCharm Community Edition",
+        "desc": "Free Python IDE by JetBrains — full-featured, no subscription required",
+        "install": [["install_pycharm_ce"]],
+        "remove":  [["remove_pycharm_ce"]],
+        "check":   {"kind": "file", "path": "/usr/local/bin/pycharm"},
     },
 ]
 
@@ -441,19 +477,19 @@ GAMING_BUNDLE = [
 TABS = [
     ("🚀 Get Started",  ["rpmfusion", "flathub", "essential", "monitoring", "zram_profile"]),
     ("🔌 Drivers",      ["nvidia_drivers", "amd_tools"]),
-    ("🔐 Security",     ["onepassword", "proton_pass", "tailscale"]),
+    ("🔐 Security",     ["onepassword", "proton_pass", "flatpak_bitwarden", "tailscale"]),
     ("🎮 Gaming",       ["steam", "lutris", "wine", "gamemode", "gamescope", "mangohud", "goverlay",
                          "faugus_launcher", "appimagelauncher", "heroic_appimage", "curseforge_appimage",
-                         "input_remapper", "flatpak_protonupqt",
+                         "input_remapper", "flatpak_bottles", "flatpak_protonupqt",
                          "flatpak_prismlauncher"]),
     ("📦 Containers",   ["podman", "distrobox", "flatpak_boxbuddy", "flatpak_podman_desktop"]),
     ("🛠️ Tools",        ["lact", "coolercontrol", "openrgbtool", "btrfs_assistant",
-                         "kdeconnect", "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse"]),
-    ("🎬 Media",        ["obs_studio", "vlc", "easyeffects", "pulsemeeter_audio", "flameshot"]),
-    ("💻 Apps",         ["chrome", "zoom_rpm", "vscode", "jetbrains_toolbox",
-                         "flatpak_spotify", "discord",
+                         "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse"]),
+    ("🎬 Media",        ["obs_studio", "vlc", "flatpak_handbrake", "easyeffects", "pulsemeeter_audio", "flameshot"]),
+    ("💻 Apps",         ["chrome", "zoom_rpm", "vscode", "pycharm_ce",
+                         "flatpak_thunderbird", "flatpak_localsend", "flatpak_spotify", "discord",
                          "flatpak_vesktop", "flatpak_slack", "flatpak_mattermost",
-                         "flatpak_libreoffice", "flatpak_gimp", "flatpak_kdenlive",
+                         "flatpak_libreoffice", "flatpak_onlyoffice", "flatpak_gimp", "flatpak_kdenlive",
                          "flatpak_signal", "flatpak_element", "flatpak_telegram"]),
 ]
 
@@ -484,7 +520,7 @@ class HelperRunner(QObject):
                 self.text_ready.emit(line)
             rc = p.wait()
             self.text_ready.emit(f"[exit code: {rc}]\n")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.text_ready.emit(f"ERROR: {e}\n")
         finally:
             self.done.emit(rc)
@@ -565,7 +601,8 @@ class Polaris(QMainWindow):
         vbox.addLayout(title_row)
 
         subtitle = QLabel(
-            "Set up your Fedora 43 KDE workstation in a few clicks. "
+            "Set up your Fedora 43, 44, or 45 workstation in a few clicks. "
+            "Primarily tested on KDE Plasma — most features work on GNOME and other spins too. "
             "New here? Hit <b>Recommended Setup</b> — it handles the essentials automatically. "
             "Then explore the tabs for more."
         )
@@ -643,9 +680,9 @@ class Polaris(QMainWindow):
         all_rows_layout = QVBoxLayout(all_inner)
         all_rows_layout.setContentsMargins(4, 4, 4, 4)
         all_rows_layout.setSpacing(4)
-        all_rows_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         for f in FEATURES:
             self._add_row(f, all_rows_layout, target_store=self.all_rows)
+        all_rows_layout.addStretch(1)
         all_scroll.setWidget(all_inner)
         all_layout.addWidget(all_scroll)
         tabs.addTab(all_widget, "🔍 All")
@@ -664,12 +701,12 @@ class Polaris(QMainWindow):
             rows_layout = QVBoxLayout(scroll_inner)
             rows_layout.setContentsMargins(4, 4, 4, 4)
             rows_layout.setSpacing(4)
-            rows_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
             for fid in feature_ids:
                 f = FEATURE_BY_ID.get(fid)
                 if f:
                     self._add_row(f, rows_layout)
+            rows_layout.addStretch(1)
 
             scroll.setWidget(scroll_inner)
             tab_layout.addWidget(scroll)
@@ -694,7 +731,7 @@ class Polaris(QMainWindow):
 
         return tabs
 
-    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict = None):
+    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict | None = None):
         fid = f["id"]
 
         row = QFrame()
@@ -712,7 +749,6 @@ class Polaris(QMainWindow):
         name_lbl = QLabel(f["name"])
         name_lbl.setStyleSheet("font-weight: bold;")
         desc_lbl = QLabel(f["desc"])
-        desc_lbl.setStyleSheet("color: palette(mid);")
         desc_lbl.setWordWrap(True)
         info_vbox.addWidget(name_lbl)
         info_vbox.addWidget(desc_lbl)
@@ -770,14 +806,14 @@ class Polaris(QMainWindow):
 
     def _rpm_installed(self, pkg: str) -> bool:
         return subprocess.run(
-            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         ).returncode == 0
 
     def _repo_ids(self) -> set:
         try:
             p = subprocess.run(
                 ["dnf", "-q", "repolist", "--enabled"],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False,
             )
             ids = set()
             for ln in p.stdout.splitlines():
@@ -788,20 +824,20 @@ class Polaris(QMainWindow):
                 if parts:
                     ids.add(parts[0])
             return ids
-        except Exception:
+        except Exception:  # noqa: BLE001
             return set()
 
     def _service_enabled(self, svc: str) -> bool:
         return subprocess.run(
             ["systemctl", "is-enabled", svc],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
         ).returncode == 0
 
     def _flatpak_installed(self, appid: str) -> bool:
         for scope in ("--system", "--user"):
             if subprocess.run(
                 ["flatpak", "info", scope, appid],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
             ).returncode == 0:
                 return True
         return False
@@ -809,7 +845,7 @@ class Polaris(QMainWindow):
     def _selinux_mode(self) -> str:
         try:
             return subprocess.check_output(["getenforce"], text=True).strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001
             return "unknown"
 
     def _selinux_config_mode(self) -> str:
@@ -821,7 +857,7 @@ class Polaris(QMainWindow):
                 ln = line.strip()
                 if ln and not ln.startswith("#") and ln.upper().startswith("SELINUX="):
                     return ln.split("=", 1)[1].strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         return "unknown"
 
@@ -867,13 +903,18 @@ class Polaris(QMainWindow):
             remote = check.get("remote", "flathub")
             try:
                 out = subprocess.run(
-                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5
+                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5, check=False
                 ).stdout
                 return remote in out
-            except Exception:
+            except Exception:  # noqa: BLE001
                 return False
         if kind == "file":
             return Path(check["path"]).exists()
+        if kind == "python_module":
+            return subprocess.run(
+                [sys.executable, "-c", f"import {check['module']}"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+            ).returncode == 0
         return False
 
     # ── State refresh ──────────────────────────────────────────────────────
@@ -1012,11 +1053,24 @@ class Polaris(QMainWindow):
             label = "Removing…" if d["applied"] else "Installing…"
 
         self._set_busy(fid, True, label)
-        self._run_action_sequence(actions, on_done=lambda: self._done(fid), on_abort=lambda: self._done(fid))
+
+        is_install = not d["applied"]
+        note = d["feature"].get("post_install_note") if is_install else None
+
+        def on_install_done():
+            self._done(fid)
+            if note:
+                QMessageBox.information(self, "Reboot Required", note)
+
+        self._run_action_sequence(
+            actions,
+            on_done=on_install_done if note else lambda: self._done(fid),
+            on_abort=lambda: self._done(fid),
+        )
 
     # ── Busy state ─────────────────────────────────────────────────────────
 
-    def _set_busy(self, fid: str, busy: bool, status: str = None):
+    def _set_busy(self, fid: str, busy: bool, status: str | None = None):
         self.rows[fid]["busy"] = busy
         for store in (self.rows, self.all_rows):
             w = store.get(fid)
