@@ -17,18 +17,29 @@
 #
 # Optional: "contains" list shown in the Details popup.
 
-import sys
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QScrollArea, QTabWidget, QLineEdit,
-    QPlainTextEdit, QFrame, QMessageBox, QSizePolicy,
-)
-from PySide6.QtCore import Qt, Signal, QObject, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QIcon, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 # ── Style constants ────────────────────────────────────────────────────────
 
@@ -429,8 +440,8 @@ FEATURES = [
      "check": {"kind": "flatpak", "appid": "com.mattermost.Desktop"}},
     {"id": "flatpak_libreoffice",  "name": "📄 LibreOffice (Flatpak)",  "desc": "Full office suite",
      "check": {"kind": "flatpak", "appid": "org.libreoffice.LibreOffice"}},
-    {"id": "flatpak_openoffice", "name": "📄 Apache OpenOffice (Flatpak)", "desc": "Classic office suite — Writer, Calc, Impress and more",
-     "check": {"kind": "flatpak", "appid": "org.openoffice.OpenOffice"}},
+    {"id": "flatpak_onlyoffice", "name": "📄 ONLYOFFICE (Flatpak)", "desc": "MS Office-compatible office suite",
+     "check": {"kind": "flatpak", "appid": "org.onlyoffice.desktopeditors"}},
     {"id": "flatpak_gimp",        "name": "🖌️ GIMP (Flatpak)",        "desc": "GNU Image Manipulation Program",
      "check": {"kind": "flatpak", "appid": "org.gimp.GIMP"}},
     {"id": "flatpak_kdenlive",    "name": "🎬 Kdenlive (Flatpak)",    "desc": "Open-source video editor",
@@ -473,12 +484,12 @@ TABS = [
                          "flatpak_prismlauncher"]),
     ("📦 Containers",   ["podman", "distrobox", "flatpak_boxbuddy", "flatpak_podman_desktop"]),
     ("🛠️ Tools",        ["lact", "coolercontrol", "openrgbtool", "btrfs_assistant",
-                         "kdeconnect", "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse"]),
+                         "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse"]),
     ("🎬 Media",        ["obs_studio", "vlc", "flatpak_handbrake", "easyeffects", "pulsemeeter_audio", "flameshot"]),
-    ("💻 Apps",         ["chrome", "zoom_rpm", "vscode", "jetbrains_toolbox",
+    ("💻 Apps",         ["chrome", "zoom_rpm", "vscode", "pycharm_ce",
                          "flatpak_thunderbird", "flatpak_localsend", "flatpak_spotify", "discord",
                          "flatpak_vesktop", "flatpak_slack", "flatpak_mattermost",
-                         "flatpak_libreoffice", "flatpak_openoffice", "flatpak_gimp", "flatpak_kdenlive",
+                         "flatpak_libreoffice", "flatpak_onlyoffice", "flatpak_gimp", "flatpak_kdenlive",
                          "flatpak_signal", "flatpak_element", "flatpak_telegram"]),
 ]
 
@@ -509,7 +520,7 @@ class HelperRunner(QObject):
                 self.text_ready.emit(line)
             rc = p.wait()
             self.text_ready.emit(f"[exit code: {rc}]\n")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.text_ready.emit(f"ERROR: {e}\n")
         finally:
             self.done.emit(rc)
@@ -590,7 +601,7 @@ class Polaris(QMainWindow):
         vbox.addLayout(title_row)
 
         subtitle = QLabel(
-            "Set up your Fedora 43 / 44 workstation in a few clicks. "
+            "Set up your Fedora 43, 44, or 45 workstation in a few clicks. "
             "Primarily tested on KDE Plasma — most features work on GNOME and other spins too. "
             "New here? Hit <b>Recommended Setup</b> — it handles the essentials automatically. "
             "Then explore the tabs for more."
@@ -720,7 +731,7 @@ class Polaris(QMainWindow):
 
         return tabs
 
-    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict = None):
+    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict | None = None):
         fid = f["id"]
 
         row = QFrame()
@@ -795,14 +806,14 @@ class Polaris(QMainWindow):
 
     def _rpm_installed(self, pkg: str) -> bool:
         return subprocess.run(
-            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         ).returncode == 0
 
     def _repo_ids(self) -> set:
         try:
             p = subprocess.run(
                 ["dnf", "-q", "repolist", "--enabled"],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False,
             )
             ids = set()
             for ln in p.stdout.splitlines():
@@ -813,20 +824,20 @@ class Polaris(QMainWindow):
                 if parts:
                     ids.add(parts[0])
             return ids
-        except Exception:
+        except Exception:  # noqa: BLE001
             return set()
 
     def _service_enabled(self, svc: str) -> bool:
         return subprocess.run(
             ["systemctl", "is-enabled", svc],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
         ).returncode == 0
 
     def _flatpak_installed(self, appid: str) -> bool:
         for scope in ("--system", "--user"):
             if subprocess.run(
                 ["flatpak", "info", scope, appid],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
             ).returncode == 0:
                 return True
         return False
@@ -834,7 +845,7 @@ class Polaris(QMainWindow):
     def _selinux_mode(self) -> str:
         try:
             return subprocess.check_output(["getenforce"], text=True).strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001
             return "unknown"
 
     def _selinux_config_mode(self) -> str:
@@ -846,7 +857,7 @@ class Polaris(QMainWindow):
                 ln = line.strip()
                 if ln and not ln.startswith("#") and ln.upper().startswith("SELINUX="):
                     return ln.split("=", 1)[1].strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         return "unknown"
 
@@ -892,17 +903,17 @@ class Polaris(QMainWindow):
             remote = check.get("remote", "flathub")
             try:
                 out = subprocess.run(
-                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5
+                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5, check=False
                 ).stdout
                 return remote in out
-            except Exception:
+            except Exception:  # noqa: BLE001
                 return False
         if kind == "file":
             return Path(check["path"]).exists()
         if kind == "python_module":
             return subprocess.run(
                 [sys.executable, "-c", f"import {check['module']}"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
             ).returncode == 0
         return False
 
@@ -1059,7 +1070,7 @@ class Polaris(QMainWindow):
 
     # ── Busy state ─────────────────────────────────────────────────────────
 
-    def _set_busy(self, fid: str, busy: bool, status: str = None):
+    def _set_busy(self, fid: str, busy: bool, status: str | None = None):
         self.rows[fid]["busy"] = busy
         for store in (self.rows, self.all_rows):
             w = store.get(fid)

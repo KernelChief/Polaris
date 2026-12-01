@@ -22,7 +22,7 @@ Requires:       dnf5
 Source0:        https://github.com/KernelChief/Polaris/archive/v%{version}.tar.gz#/Polaris-%{version}.tar.gz
 
 %description
-Polaris is a Qt-based graphical utility for Fedora workstations (43 and 44).
+Polaris is a Qt-based graphical utility for Fedora workstations (43, 44, and 45).
 It provides one-click install/remove actions for common workstation packages,
 drivers, and Flatpak apps using a PolicyKit-protected helper.
 
@@ -53,12 +53,14 @@ install -D -m 0644 LICENSE \
 %{_datadir}/licenses/%{name}/LICENSE
 
 %changelog
-* Sat May 03 2026 KernelChief - 1.0.3-1
-- Add Fedora 44 support and GNOME/GDM compatibility
+* Tue Dec 01 2026 KernelChief - 1.0.3-1
+- Add Fedora 44 and 45 support and GNOME/GDM compatibility; CI now builds all three
 - Replace JetBrains Toolbox with PyCharm Community Edition
-- Add OpenOffice (Flatpak), fix Element Flatpak ID
+- Add ONLYOFFICE (Flatpak), fix Element Flatpak ID
 - Remove KDE Connect, add AppImage reboot warning dialog
 - Fix dark-theme subtext, scrollbar over-scroll, Pulsemeeter detection
+- Fix PyCharm CE row never leaving "Checking…" (was missing from the Apps tab wiring)
+- Fix ONLYOFFICE/OpenOffice row (previous Flatpak ID did not exist on Flathub)
 * Sat May 03 2026 KernelChief - 1.0.2-1
 - Update to v1.0.2: Add Polaris branding and logo
 * Sun Apr 26 2026 KernelChief - 1.0.1-1

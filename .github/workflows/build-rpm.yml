@@ -62,7 +62,7 @@ jobs:
     if: github.event.pull_request.draft != true && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'documentation'))
     strategy:
       matrix:
-        fedora: [43, 44]
+        fedora: [43, 44, 45]
 
     container:
       image: fedora:${{ matrix.fedora }}
@@ -170,7 +170,7 @@ jobs:
           path: dist/*.noarch.rpm
 
       - name: Upload SRPM artifact (f44 only, PRs only)
-        if: matrix.fedora == 44 && github.event_name == 'pull_request'
+        if: matrix.fedora == 45 && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: srpm-pr${{ github.event.pull_request.number }}
@@ -253,6 +253,7 @@ jobs:
             ### Assets
             - Fedora 43 RPM
             - Fedora 44 RPM
+            - Fedora 45 RPM
 
   copr-beta:
     name: Submit to COPR Testing
@@ -318,4 +319,4 @@ jobs:
             **Option 2 — manual RPM download:**
             https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts
 
-            Artifact names: `rpm-f43-pr${{ github.event.pull_request.number }}`, `rpm-f44-pr${{ github.event.pull_request.number }}`
+            Artifact names: `rpm-f43-pr${{ github.event.pull_request.number }}`, `rpm-f44-pr${{ github.event.pull_request.number }}`, `rpm-f45-pr${{ github.event.pull_request.number }}`
