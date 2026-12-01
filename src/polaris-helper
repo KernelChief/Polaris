@@ -310,12 +310,15 @@ PYCHARM_CE_URL="https://data.services.jetbrains.com/products/download?platform=l
 
 install_pycharm_ce() {
   local tmpdir
-  tmpdir="$(mktemp -d)"
+  # /tmp is often a size-capped tmpfs (a fraction of RAM) regardless of real
+  # disk space; /var/tmp is disk-backed and has room for the ~1.5GB extracted
+  # install. Streaming straight into tar also avoids keeping the ~650MB
+  # compressed archive on disk alongside its extracted contents.
+  tmpdir="$(mktemp -d -p /var/tmp)"
   trap 'rm -rf "${tmpdir}"' EXIT
 
   log "Downloading PyCharm Community Edition..."
-  curl -fsSL -o "${tmpdir}/pycharm-ce.tar.gz" "${PYCHARM_CE_URL}"
-  tar -xzf "${tmpdir}/pycharm-ce.tar.gz" -C "${tmpdir}"
+  curl -fsSL "${PYCHARM_CE_URL}" | tar -xz -C "${tmpdir}"
 
   local extracted
   extracted="$(find "${tmpdir}" -maxdepth 1 -type d -name "pycharm-*" | head -1)"
