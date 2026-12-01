@@ -287,15 +287,6 @@ remove_coolercontrol() {
   pm_remove coolercontrol || true
 }
 
-install_pulsemeeter() {
-  pm_install pulsemeeter || python3 -m pip install --upgrade pulsemeeter || true
-}
-
-remove_pulsemeeter() {
-  pm_remove pulsemeeter || true
-  python3 -m pip uninstall -y pulsemeeter || true
-}
-
 setup_flathub() {
   command -v flatpak >/dev/null 2>&1 || pm_install flatpak
   flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -306,26 +297,51 @@ remove_flathub() {
   flatpak remote-delete --system flathub 2>/dev/null || true
 }
 
-JETBRAINS_TOOLBOX_URL="https://data.services.jetbrains.com/products/download?platform=linux&code=TBA"
+PYCHARM_CE_URL="https://data.services.jetbrains.com/products/download?platform=linux&code=PCC"
 
-install_jetbrains_toolbox() {
+install_pycharm_ce() {
   local tmpdir
-  tmpdir="$(mktemp -d)"
+  # /tmp is often a size-capped tmpfs (a fraction of RAM) regardless of real
+  # disk space; /var/tmp is disk-backed and has room for the ~1.5GB extracted
+  # install. Streaming straight into tar also avoids keeping the ~650MB
+  # compressed archive on disk alongside its extracted contents.
+  tmpdir="$(mktemp -d -p /var/tmp)"
   trap 'rm -rf "${tmpdir}"' EXIT
 
-  log "Downloading JetBrains Toolbox..."
-  curl -fsSL -o "${tmpdir}/toolbox.tar.gz" "${JETBRAINS_TOOLBOX_URL}"
-  tar -xzf "${tmpdir}/toolbox.tar.gz" -C "${tmpdir}"
+  log "Downloading PyCharm Community Edition..."
+  curl -fsSL "${PYCHARM_CE_URL}" | tar -xz -C "${tmpdir}"
 
-  local binary
-  binary="$(find "${tmpdir}" -name "jetbrains-toolbox" -type f | head -1)"
-  [[ -n "${binary}" ]] || { echo "ERROR: jetbrains-toolbox binary not found in archive" >&2; exit 2; }
+  local extracted
+  extracted="$(find "${tmpdir}" -maxdepth 1 -type d -name "pycharm-*" | head -1)"
+  [[ -n "${extracted}" ]] || { echo "ERROR: PyCharm directory not found in archive" >&2; exit 2; }
 
-  install -D -m 0755 "${binary}" /usr/local/bin/jetbrains-toolbox
+  rm -rf /opt/pycharm-ce
+  mv "${extracted}" /opt/pycharm-ce
+  ln -sf /opt/pycharm-ce/bin/pycharm /usr/local/bin/pycharm
+
+  install -D -m 0644 /opt/pycharm-ce/bin/pycharm.png /usr/share/pixmaps/pycharm-ce.png 2>/dev/null || true
+  cat >/usr/share/applications/pycharm-ce.desktop <<'DESKTOP'
+[Desktop Entry]
+Name=PyCharm Community Edition
+Comment=Python IDE for Professional Developers
+Exec=/opt/pycharm-ce/bin/pycharm
+Icon=pycharm-ce
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+StartupWMClass=jetbrains-pycharm-ce
+DESKTOP
+  chmod 0644 /usr/share/applications/pycharm-ce.desktop
+
+  trap - EXIT
+  rm -rf "${tmpdir}"
 }
 
-remove_jetbrains_toolbox() {
-  rm -f /usr/local/bin/jetbrains-toolbox
+remove_pycharm_ce() {
+  rm -f /usr/local/bin/pycharm
+  rm -rf /opt/pycharm-ce
+  rm -f /usr/share/applications/pycharm-ce.desktop
+  rm -f /usr/share/pixmaps/pycharm-ce.png
 }
 
 install_flatpak_app() {
@@ -394,14 +410,12 @@ case "${action}" in
   remove_lact) remove_lact ;;
   install_coolercontrol) install_coolercontrol ;;
   remove_coolercontrol) remove_coolercontrol ;;
-  install_pulsemeeter) install_pulsemeeter ;;
-  remove_pulsemeeter) remove_pulsemeeter ;;
   install_appimage) install_appimage "${2:-}" "${3:-}" ;;
   remove_appimage_glob) remove_appimage_glob "${2:-}" ;;
   setup_flathub) setup_flathub ;;
   remove_flathub) remove_flathub ;;
-  install_jetbrains_toolbox) install_jetbrains_toolbox ;;
-  remove_jetbrains_toolbox) remove_jetbrains_toolbox ;;
+  install_pycharm_ce) install_pycharm_ce ;;
+  remove_pycharm_ce) remove_pycharm_ce ;;
   install_flatpak_app) install_flatpak_app "${2:-}" "${3:-system}" ;;
   remove_flatpak_app) remove_flatpak_app "${2:-}" ;;
   *)
