@@ -58,9 +58,13 @@ install -D -m 0644 LICENSE \
 - Replace JetBrains Toolbox with PyCharm Community Edition
 - Add ONLYOFFICE (Flatpak), fix Element Flatpak ID
 - Remove KDE Connect, add AppImage reboot warning dialog
-- Fix dark-theme subtext, scrollbar over-scroll, Pulsemeeter detection
+- Fix dark-theme subtext, scrollbar over-scroll
 - Fix PyCharm CE row never leaving "Checking…" (was missing from the Apps tab wiring)
+- Fix PyCharm CE install failing on tmpfs-backed /tmp; fix helper reporting
+  false success after a successful install (trap scoping bug)
 - Fix ONLYOFFICE/OpenOffice row (previous Flatpak ID did not exist on Flathub)
+- Remove Pulsemeeter (pip-only, fragile install path; KDE's integrated
+  mixer covers the same need)
 * Sat May 03 2026 KernelChief - 1.0.2-1
 - Update to v1.0.2: Add Polaris branding and logo
 * Sun Apr 26 2026 KernelChief - 1.0.1-1

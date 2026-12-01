@@ -400,9 +400,6 @@ FEATURES = [
     {"id": "easyeffects",     "name": "🎚️ EasyEffects",  "desc": "Audio effects and sound enhancement (PipeWire)",
      "install": [["install_pkg", "easyeffects"]], "remove": [["remove_pkg", "easyeffects"]],
      "check": {"kind": "rpm", "pkg": "easyeffects"}},
-    {"id": "pulsemeeter_audio", "name": "🔊 Pulsemeeter", "desc": "Advanced audio routing controls",
-     "install": [["install_pulsemeeter"]], "remove": [["remove_pulsemeeter"]],
-     "check": {"kind": "python_module", "module": "pulsemeeter"}},
     {"id": "flameshot",       "name": "📸 Flameshot",    "desc": "Screenshot tool with annotation support",
      "install": [["install_pkg", "flameshot"]], "remove": [["remove_pkg", "flameshot"]],
      "check": {"kind": "rpm", "pkg": "flameshot"}},
@@ -485,7 +482,7 @@ TABS = [
     ("📦 Containers",   ["podman", "distrobox", "flatpak_boxbuddy", "flatpak_podman_desktop"]),
     ("🛠️ Tools",        ["lact", "coolercontrol", "openrgbtool", "btrfs_assistant",
                          "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse"]),
-    ("🎬 Media",        ["obs_studio", "vlc", "flatpak_handbrake", "easyeffects", "pulsemeeter_audio", "flameshot"]),
+    ("🎬 Media",        ["obs_studio", "vlc", "flatpak_handbrake", "easyeffects", "flameshot"]),
     ("💻 Apps",         ["chrome", "zoom_rpm", "vscode", "pycharm_ce",
                          "flatpak_thunderbird", "flatpak_localsend", "flatpak_spotify", "discord",
                          "flatpak_vesktop", "flatpak_slack", "flatpak_mattermost",
@@ -545,6 +542,7 @@ class Polaris(QMainWindow):
         self._spinner_timer  = QTimer(self)
         self._spinner_timer.setInterval(80)
         self._spinner_timer.timeout.connect(self._tick_spinners)
+        self._height_locked_tabs = set()
 
         self._build_ui()
         self._append_log("Polaris ready.\n")
@@ -729,7 +727,59 @@ class Polaris(QMainWindow):
         log_layout.addWidget(self.log_view)
         tabs.addTab(log_widget, "📜 Logs")
 
+        tabs.currentChanged.connect(
+            lambda idx: QTimer.singleShot(0, lambda: self._lock_row_heights(idx))
+        )
+        QTimer.singleShot(0, lambda: self._lock_row_heights(tabs.currentIndex()))
+
         return tabs
+
+    def _lock_row_heights(self, index: int) -> None:
+        # QVBoxLayout's sizeHint()/minimumSize() can overestimate the height
+        # of rows containing a word-wrapped QLabel (a known Qt heightForWidth
+        # quirk through nested QHBoxLayout/QVBoxLayout), which makes the
+        # QScrollArea content widget end up taller than its rows actually
+        # need — the scrollbar then runs well past the last visible row.
+        # Once a tab has been shown at least once, its rows have real,
+        # correct geometry; lock each row to that height so the scroll
+        # range matches reality instead of the inflated estimate.
+        if index in self._height_locked_tabs:
+            return
+        tab_widget = self.tabs.widget(index)
+        if tab_widget is None:
+            return
+        scroll = tab_widget.findChild(QScrollArea)
+        if scroll is None:
+            return
+        inner = scroll.widget()
+        layout = inner.layout()
+        if layout is None:
+            return
+        self._height_locked_tabs.add(index)
+        # Clear any previous lock (e.g. from before a resize) so the layout
+        # recomputes each row's real natural height at the current width.
+        for i in range(layout.count()):
+            w = layout.itemAt(i).widget()
+            if w is not None:
+                w.setMinimumHeight(0)
+                w.setMaximumHeight(16777215)
+        layout.invalidate()
+        layout.activate()
+        for i in range(layout.count()):
+            w = layout.itemAt(i).widget()
+            if w is not None:
+                w.setFixedHeight(w.height())
+        layout.invalidate()
+        layout.activate()
+        inner.adjustSize()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        # Row width (and therefore wrapped description height) changes with
+        # the window width; re-lock the active tab once the new layout
+        # settles, and let other tabs re-lock lazily next time they're shown.
+        self._height_locked_tabs.clear()
+        QTimer.singleShot(0, lambda: self._lock_row_heights(self.tabs.currentIndex()))
 
     def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict | None = None):
         fid = f["id"]
@@ -737,7 +787,7 @@ class Polaris(QMainWindow):
         row = QFrame()
         row.setObjectName("card")
         row.setAttribute(Qt.WidgetAttribute.WA_Hover)
-        row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         hl = QHBoxLayout(row)
         hl.setContentsMargins(10, 8, 10, 8)
         hl.setSpacing(10)

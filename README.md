@@ -83,7 +83,7 @@ The app auto-detects what is already on your system and organizes tools into ded
 * **Productivity**: VS Code, JetBrains Toolbox, LibreOffice (Flatpak), Apache OpenOffice (Flatpak).
 * **Communication**: Thunderbird (Flatpak), Discord (RPM), Vesktop, Slack, Signal, Telegram, Element, Mattermost.
 * **Utilities**: Zoom, Google Chrome, LocalSend (Flatpak).
-* **Media**: OBS Studio, VLC, HandBrake (Flatpak), EasyEffects, Pulsemeeter, Flameshot.
+* **Media**: OBS Studio, VLC, HandBrake (Flatpak), EasyEffects, Flameshot.
 * **Graphics**: GIMP (Flatpak), Kdenlive (Flatpak).
 
 ## 🔐 Privilege & Security Model

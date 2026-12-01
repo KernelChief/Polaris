@@ -287,19 +287,6 @@ remove_coolercontrol() {
   pm_remove coolercontrol || true
 }
 
-install_pulsemeeter() {
-  # Pulsemeeter has no Fedora/RPM Fusion package; it's pip-only, and
-  # python3-pip isn't guaranteed present on a fresh Fedora Workstation.
-  pm_install pulsemeeter && return 0
-  command -v pip3 >/dev/null 2>&1 || pm_install python3-pip
-  python3 -m pip install --upgrade pulsemeeter
-}
-
-remove_pulsemeeter() {
-  pm_remove pulsemeeter || true
-  python3 -m pip uninstall -y pulsemeeter || true
-}
-
 setup_flathub() {
   command -v flatpak >/dev/null 2>&1 || pm_install flatpak
   flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -423,8 +410,6 @@ case "${action}" in
   remove_lact) remove_lact ;;
   install_coolercontrol) install_coolercontrol ;;
   remove_coolercontrol) remove_coolercontrol ;;
-  install_pulsemeeter) install_pulsemeeter ;;
-  remove_pulsemeeter) remove_pulsemeeter ;;
   install_appimage) install_appimage "${2:-}" "${3:-}" ;;
   remove_appimage_glob) remove_appimage_glob "${2:-}" ;;
   setup_flathub) setup_flathub ;;
