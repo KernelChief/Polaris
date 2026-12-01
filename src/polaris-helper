@@ -264,6 +264,11 @@ install_faugus_launcher() {
   pm_install faugus-launcher || true
 }
 
+install_sunshine() {
+  enable_copr "lizardbyte/stable"
+  pm_install Sunshine || true
+}
+
 install_lact() {
   enable_copr "ilyaz/LACT"
   pm_install lact || true
@@ -390,6 +395,7 @@ case "${action}" in
   install_nvidia_drivers) install_nvidia_drivers ;;
   remove_nvidia_drivers) remove_nvidia_drivers ;;
   install_faugus_launcher) install_faugus_launcher ;;
+  install_sunshine) install_sunshine ;;
   install_lact) install_lact ;;
   remove_lact) remove_lact ;;
   install_coolercontrol) install_coolercontrol ;;

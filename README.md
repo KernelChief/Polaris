@@ -6,7 +6,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Made%20with-Python-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Shell](https://img.shields.io/badge/Script-Shell-4EAA25?logo=gnu-bash&logoColor=white)](https://www.gnu.org/software/bash/)
-[![Fedora](https://img.shields.io/badge/Platform-Fedora%2043%20KDE-51A2DA?logo=fedora&logoColor=white)](https://fedoraproject.org/)
+[![Fedora](https://img.shields.io/badge/Platform-Fedora%2043%2F44%2F45%20KDE-51A2DA?logo=fedora&logoColor=white)](https://fedoraproject.org/)
 [![Buy Me A Coffee](https://img.shields.io/badge/Support-Buy%20Me%20A%20Coffee-orange?logo=buy-me-a-coffee)](https://www.buymeacoffee.com/ttheroux)
 [![Stars](https://img.shields.io/github/stars/KernelChief/polaris?style=social)](https://github.com/KernelChief/polaris/stargazers)
 
@@ -44,7 +44,7 @@ sudo dnf install ./polaris-*.noarch.rpm
 
 ## 🧩 Supported Platform
 
-Polaris is built specifically for **Fedora 43 KDE Workstation (Plasma 6)**. It leverages `dnf5`, Btrfs-specific tools, and KDE-native configurations to provide a seamless experience.
+Polaris is built specifically for **Fedora 43, 44, and 45 KDE Workstation (Plasma 6)**. It leverages `dnf5`, Btrfs-specific tools, and KDE-native configurations to provide a seamless experience.
 
 ## 🧰 Included Features
 
@@ -67,7 +67,7 @@ The app auto-detects what is already on your system and organizes tools into ded
 
 ### Gaming
 * **Launchers**: Steam, Lutris, Heroic (AppImage), CurseForge (AppImage), Prism Launcher (Flatpak).
-* **Tools**: Wine, GameMode, Gamescope, MangoHud, GOverlay, ProtonUp-Qt.
+* **Tools**: Wine, GameMode, Gamescope, MangoHud, GOverlay, ProtonUp-Qt, Sunshine (COPR, game streaming).
 * **Input**: Input Remapper for gamepads/mice.
 
 ### Containers
@@ -77,10 +77,11 @@ The app auto-detects what is already on your system and organizes tools into ded
 ### System Tools
 * **Hardware**: LACT (AMD Control), CoolerControl, OpenRGB, Piper (Mice).
 * **Filesystem**: Btrfs Assistant & Snapper for snapshot management.
-* **Utilities**: KDE Connect, Flatseal, Warehouse.
+* **Utilities**: KDE Connect, Flatseal, Warehouse, Pika Backup (Flatpak).
 
 ### Media & Apps
-* **Productivity**: VS Code, JetBrains Toolbox, LibreOffice.
+* **Productivity**: VS Code, JetBrains Toolbox, LibreOffice, ONLYOFFICE (Flatpak).
+* **Browsers**: Zen Browser (Flatpak).
 * **Communication**: Discord (RPM), Vesktop, Slack, Signal, Telegram, Element, Mattermost.
 * **Media**: OBS Studio, VLC, EasyEffects, Pulsemeeter, Flameshot.
 * **Graphics**: GIMP, Kdenlive.

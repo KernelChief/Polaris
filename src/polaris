@@ -17,108 +17,271 @@
 #
 # Optional: "contains" list shown in the Details popup.
 
-import sys
+import os
+import re
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QScrollArea, QTabWidget, QLineEdit,
-    QPlainTextEdit, QFrame, QMessageBox, QSizePolicy,
-)
-from PySide6.QtCore import Qt, Signal, QObject, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QIcon, QPixmap
-
-# ── Style constants ────────────────────────────────────────────────────────
-
-_GREEN      = "#2ec27e"
-_GREEN_DARK = "#26a269"
-_RED        = "#e01b24"
-_RED_DARK   = "#c01c28"
-_AMBER      = "#e5a50a"
-
-_BTN_INSTALL = (
-    f"QPushButton {{ background:{_GREEN}; color:white; border:none; border-radius:7px; font-weight:bold; }}"
-    f"QPushButton:hover {{ background:{_GREEN_DARK}; }}"
-    f"QPushButton:disabled {{ background:palette(mid); color:palette(button); border:none; }}"
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
-_BTN_REMOVE = (
-    f"QPushButton {{ background:{_RED}; color:white; border:none; border-radius:7px; }}"
-    f"QPushButton:hover {{ background:{_RED_DARK}; }}"
-    f"QPushButton:disabled {{ background:palette(mid); color:palette(button); border:none; }}"
-)
-_BADGE_ON   = f"background:{_GREEN}; color:white; border-radius:10px; padding:2px 10px; font-weight:bold;"
-_BADGE_OFF  = "background:palette(alternateBase); color:palette(mid); border-radius:10px; padding:2px 10px;"
-_BADGE_BUSY = f"background:{_AMBER}; color:white; border-radius:10px; padding:2px 10px;"
+
+# ── Theme (Catppuccin-style dark / light, auto-detected) ───────────────────
+# Same token system as the AlmaLinux Creative Installer, adapted for Polaris.
+
+_DARK = {
+    "bg": "#1e1e2e", "bg2": "#181825", "bg3": "#252535",
+    "border": "#313244", "border2": "#45475a",
+    "text": "#ffffff", "text2": "#9399b2", "text_dim": "#6c7086",
+    "accent": "#89b4fa", "tab_inactive": "#6c7086",
+    "input_bg": "#252535", "btn_bg": "#313244", "btn_text": "#cdd6f4",
+    "log_bg": "#11111b", "log_text": "#a6e3a1", "scrollbar": "#45475a",
+    "row_sep": "#252535", "row_hover": "#252535",
+    "inst_bg": "rgba(59,107,199,0.13)", "inst_text": "#89b4fa",
+    "inst_border": "rgba(59,107,199,0.50)", "inst_hover": "rgba(59,107,199,0.26)",
+    "rem_bg": "rgba(199,59,74,0.13)", "rem_text": "#f38ba8",
+    "rem_border": "rgba(199,59,74,0.50)", "rem_hover": "rgba(199,59,74,0.26)",
+    "b_inst_bg": "#1a3028", "b_inst_text": "#a6e3a1", "b_inst_brd": "#3a7058",
+    "b_avail_bg": "#192540", "b_avail_text": "#89b4fa", "b_avail_brd": "#3b5f9a",
+    "b_busy_bg": "#2e2410", "b_busy_text": "#f9e2af", "b_busy_brd": "#7a6010",
+}
+
+_LIGHT = {
+    "bg": "#f5f5f7", "bg2": "#ffffff", "bg3": "#e8e8ed",
+    "border": "#d1d1d6", "border2": "#c7c7cc",
+    "text": "#1c1c1e", "text2": "#636366", "text_dim": "#8e8e93",
+    "accent": "#0071e3", "tab_inactive": "#636366",
+    "input_bg": "#ffffff", "btn_bg": "#e8e8ed", "btn_text": "#1c1c1e",
+    "log_bg": "#1c1c1e", "log_text": "#30d158", "scrollbar": "#c7c7cc",
+    "row_sep": "#e8e8ed", "row_hover": "#f0f0f2",
+    "inst_bg": "rgba(0,113,227,0.08)", "inst_text": "#1565c0",
+    "inst_border": "rgba(0,113,227,0.35)", "inst_hover": "rgba(0,113,227,0.18)",
+    "rem_bg": "rgba(198,40,40,0.08)", "rem_text": "#c62828",
+    "rem_border": "rgba(198,40,40,0.35)", "rem_hover": "rgba(198,40,40,0.18)",
+    "b_inst_bg": "#e8f5e9", "b_inst_text": "#2e7d32", "b_inst_brd": "#81c784",
+    "b_avail_bg": "#e3f2fd", "b_avail_text": "#1565c0", "b_avail_brd": "#64b5f6",
+    "b_busy_bg": "#fff8e1", "b_busy_text": "#f57f17", "b_busy_brd": "#ffca28",
+}
+
+_ICON_BADGE_COLORS = [
+    "#3b6bc7", "#c73b4a", "#3b9c5a", "#c49f27",
+    "#7b4bc7", "#2b9c9c", "#c7613b", "#9c2b7b",
+]
 
 _SPINNER_FRAMES = "⣾⣽⣻⢿⡿⣟⣯⣷"
 
-APP_STYLE = """
-QFrame#card {
-    background-color: palette(base);
-    border: 1.5px solid palette(mid);
-    border-radius: 10px;
-}
-QFrame#card:hover {
-    border-color: #3584e4;
-    background-color: palette(alternateBase);
-}
-QLineEdit#search {
-    border: 2px solid palette(mid);
-    border-radius: 18px;
-    padding: 6px 16px;
-    background: palette(base);
-}
-QLineEdit#search:focus {
-    border-color: #3584e4;
-}
-QTabWidget::pane {
-    border: 1.5px solid palette(mid);
-    border-top: none;
-    border-radius: 0 0 10px 10px;
-}
-QTabBar::tab {
-    padding: 8px 14px;
-    margin-right: 2px;
-    border-radius: 8px 8px 0 0;
-}
-QTabBar::tab:selected {
-    background: #3584e4;
-    color: white;
-    font-weight: bold;
-}
-QTabBar::tab:hover:!selected {
-    background: palette(alternateBase);
-}
-QPushButton {
-    border-radius: 7px;
-    padding: 5px 14px;
-    border: 1.5px solid palette(mid);
-    background-color: palette(button);
-}
-QPushButton:hover {
-    border-color: #3584e4;
-    background-color: palette(highlight);
-    color: palette(highlightedText);
-}
-QScrollArea {
+
+def _detect_dark(app) -> bool:
+    de = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+
+    if "KDE" in de or "PLASMA" in de:
+        try:
+            kdeglobals = os.path.expanduser("~/.config/kdeglobals")
+            with open(kdeglobals) as f:
+                for line in f:
+                    if line.strip().lower().startswith("colorscheme="):
+                        return "dark" in line.split("=", 1)[1].strip().lower()
+        except Exception:  # noqa: BLE001, S110
+            pass
+        try:
+            with open(os.path.expanduser("~/.config/kdeglobals")) as f:
+                content = f.read()
+            m = re.search(r"\[Colors:Window].*?BackgroundNormal=(\d+),(\d+),(\d+)", content, re.DOTALL)
+            if m:
+                r, g, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
+                return (r * 299 + g * 587 + b * 114) / 1000 < 128
+        except Exception:  # noqa: BLE001, S110
+            pass
+    elif "GNOME" in de or "UNITY" in de:
+        try:
+            out = subprocess.run(
+                ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=2,
+                check=False,
+            ).stdout.strip().strip("'\"")
+            if out == "prefer-dark":
+                return True
+            if out in ("default", "prefer-light"):
+                return False
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+    try:
+        return app.palette().window().color().value() < 128
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _build_qss(c: dict) -> str:
+    return """
+QMainWindow, QWidget#central {{
+    background-color: {bg};
+    color: {text};
+}}
+QTabWidget::pane {{
     border: none;
+    border-top: 1px solid {border};
+    background: {bg};
+}}
+QTabBar {{ background: transparent; }}
+QTabBar::tab {{
     background: transparent;
-}
-QScrollBar:vertical {
+    color: {tab_inactive};
+    padding: 10px 18px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    font-size: 11pt;
+}}
+QTabBar::tab:selected {{
+    color: {text};
+    border-bottom: 2px solid {accent};
+    font-weight: 600;
+}}
+QTabBar::tab:hover:!selected {{
+    color: {text};
+    background: {bg3};
+}}
+
+/* ── Feature rows: flat separated list ── */
+QFrame#appRow {{
+    border: none;
+    border-bottom: 1px solid {row_sep};
+    background: transparent;
+}}
+QFrame#appRow:hover {{ background: {row_hover}; }}
+QLabel#rowTitle {{
+    font-weight: 600;
+    font-size: 11pt;
+    color: {text};
+    background: transparent;
+}}
+QLabel#rowSubtitle {{
+    color: {text2};
+    font-size: 9pt;
+    background: transparent;
+}}
+
+/* ── Default button ── */
+QPushButton {{
+    background: {btn_bg};
+    color: {btn_text};
+    border: 1px solid {border2};
+    border-radius: 6px;
+    padding: 5px 14px;
+    font-size: 10pt;
+}}
+QPushButton:hover    {{ background: {bg3}; }}
+QPushButton:pressed  {{ background: {border2}; }}
+QPushButton:disabled {{ color: {text_dim}; background: {bg}; border-color: {border}; }}
+
+/* ── Install: glass blue overlay ── */
+QPushButton#installBtn {{
+    background: {inst_bg};
+    color: {inst_text};
+    border: 1px solid {inst_border};
+    font-weight: 600;
+}}
+QPushButton#installBtn:hover {{
+    background: {inst_hover};
+    border: 1px solid {accent};
+    color: {accent};
+}}
+QPushButton#installBtn:disabled {{ background: transparent; color: {text_dim}; border-color: {border}; }}
+
+/* ── Remove: glass red overlay ── */
+QPushButton#removeBtn {{
+    background: {rem_bg};
+    color: {rem_text};
+    border: 1px solid {rem_border};
+    font-weight: 600;
+}}
+QPushButton#removeBtn:hover {{
+    background: {rem_hover};
+    border: 1px solid {rem_text};
+    color: {rem_text};
+}}
+QPushButton#removeBtn:disabled {{ background: transparent; color: {text_dim}; border-color: {border}; }}
+
+/* ── Status badge pills ── */
+QLabel[badge="installed"] {{
+    background: {b_inst_bg}; color: {b_inst_text}; border: 1px solid {b_inst_brd};
+    border-radius: 10px; padding: 1px 9px; font-size: 9pt;
+}}
+QLabel[badge="available"] {{
+    background: {b_avail_bg}; color: {b_avail_text}; border: 1px solid {b_avail_brd};
+    border-radius: 10px; padding: 1px 9px; font-size: 9pt;
+}}
+QLabel[badge="busy"] {{
+    background: {b_busy_bg}; color: {b_busy_text}; border: 1px solid {b_busy_brd};
+    border-radius: 10px; padding: 1px 9px; font-size: 9pt;
+}}
+
+/* ── Search bar ── */
+QLineEdit#search {{
+    background: {input_bg};
+    color: {text};
+    border: 1px solid {border2};
+    border-radius: 16px;
+    padding: 6px 16px;
+    font-size: 10pt;
+}}
+QLineEdit#search:focus {{ border-color: {accent}; }}
+
+/* ── Log console ── */
+QPlainTextEdit {{
+    background: {log_bg};
+    color: {log_text};
+    border: 1px solid {border};
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 10pt;
+    padding: 4px;
+}}
+
+/* ── Scrollbars: slim and subtle ── */
+QScrollArea {{ border: none; background: transparent; }}
+QScrollBar:vertical {{
+    background: transparent;
     width: 8px;
-    background: transparent;
-    margin: 0;
-}
-QScrollBar::handle:vertical {
-    background: palette(mid);
+    margin: 2px;
+}}
+QScrollBar::handle:vertical {{
+    background: {scrollbar};
     border-radius: 4px;
-    min-height: 30px;
-}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
-"""
+    min-height: 24px;
+}}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+""".format(**c)
+
+
+def _repolish(widget) -> None:
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+
+
+def _set_badge(label: QLabel, variant: str, text: str) -> None:
+    label.setText(text)
+    label.setProperty("badge", variant)
+    _repolish(label)
 
 SYSTEM_HELPER = "/usr/libexec/polaris-helper"
 LOCAL_HELPER  = str(Path(__file__).resolve().parent / "polaris-helper")
@@ -281,6 +444,14 @@ FEATURES = [
     {"id": "goverlay",  "name": "🎛️ GOverlay",   "desc": "MangoHud configuration UI",
      "install": [["install_pkg", "goverlay"]],  "remove": [["remove_pkg", "goverlay"]],  "check": {"kind": "rpm", "pkg": "goverlay"}},
     {
+        "id": "sunshine",
+        "name": "🎮 Sunshine",
+        "desc": "Self-hosted game stream host — pairs with Moonlight (LizardByte COPR)",
+        "install": [["install_sunshine"]],
+        "remove":  [["remove_pkg", "Sunshine"]],
+        "check":   {"kind": "rpm", "pkg": "Sunshine"},
+    },
+    {
         "id": "faugus_launcher",
         "name": "🚀 Faugus Launcher",
         "desc": "Set up Faugus with required dependencies",
@@ -360,6 +531,8 @@ FEATURES = [
      "check": {"kind": "flatpak", "appid": "com.github.tchx84.Flatseal"}},
     {"id": "flatpak_warehouse", "name": "🏪 Warehouse (Flatpak)", "desc": "Browse and manage all installed Flatpaks",
      "check": {"kind": "flatpak", "appid": "io.github.flattool.Warehouse"}},
+    {"id": "flatpak_pikabackup", "name": "🗄️ Pika Backup (Flatpak)", "desc": "Simple Borg-based file backups",
+     "check": {"kind": "flatpak", "appid": "org.gnome.World.PikaBackup"}},
     # ── MEDIA & UTILITIES ───────────────────────────────────────────────────
     {"id": "obs_studio",      "name": "📺 OBS Studio",  "desc": "Recording and streaming studio",
      "install": [["install_pkg", "obs-studio"]], "remove": [["remove_pkg", "obs-studio"]],
@@ -406,6 +579,10 @@ FEATURES = [
      "check": {"kind": "flatpak", "appid": "com.mattermost.Desktop"}},
     {"id": "flatpak_libreoffice", "name": "📄 LibreOffice (Flatpak)", "desc": "Full office suite",
      "check": {"kind": "flatpak", "appid": "org.libreoffice.LibreOffice"}},
+    {"id": "flatpak_onlyoffice", "name": "📑 ONLYOFFICE (Flatpak)", "desc": "MS Office-compatible office suite",
+     "check": {"kind": "flatpak", "appid": "org.onlyoffice.desktopeditors"}},
+    {"id": "flatpak_zen_browser", "name": "🧘 Zen Browser (Flatpak)", "desc": "Firefox-based browser focused on privacy and customization",
+     "check": {"kind": "flatpak", "appid": "app.zen_browser.zen"}},
     {"id": "flatpak_gimp",        "name": "🖌️ GIMP (Flatpak)",        "desc": "GNU Image Manipulation Program",
      "check": {"kind": "flatpak", "appid": "org.gimp.GIMP"}},
     {"id": "flatpak_kdenlive",    "name": "🎬 Kdenlive (Flatpak)",    "desc": "Open-source video editor",
@@ -443,18 +620,20 @@ TABS = [
     ("🔌 Drivers",      ["nvidia_drivers", "amd_tools"]),
     ("🔐 Security",     ["onepassword", "proton_pass", "tailscale"]),
     ("🎮 Gaming",       ["steam", "lutris", "wine", "gamemode", "gamescope", "mangohud", "goverlay",
+                         "sunshine",
                          "faugus_launcher", "appimagelauncher", "heroic_appimage", "curseforge_appimage",
                          "input_remapper", "flatpak_protonupqt",
                          "flatpak_prismlauncher"]),
     ("📦 Containers",   ["podman", "distrobox", "flatpak_boxbuddy", "flatpak_podman_desktop"]),
     ("🛠️ Tools",        ["lact", "coolercontrol", "openrgbtool", "btrfs_assistant",
-                         "kdeconnect", "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse"]),
+                         "kdeconnect", "piper", "snapper", "flatpak_flatseal", "flatpak_warehouse",
+                         "flatpak_pikabackup"]),
     ("🎬 Media",        ["obs_studio", "vlc", "easyeffects", "pulsemeeter_audio", "flameshot"]),
     ("💻 Apps",         ["chrome", "zoom_rpm", "vscode", "jetbrains_toolbox",
                          "flatpak_spotify", "discord",
                          "flatpak_vesktop", "flatpak_slack", "flatpak_mattermost",
-                         "flatpak_libreoffice", "flatpak_gimp", "flatpak_kdenlive",
-                         "flatpak_signal", "flatpak_element", "flatpak_telegram"]),
+                         "flatpak_libreoffice", "flatpak_onlyoffice", "flatpak_gimp", "flatpak_kdenlive",
+                         "flatpak_signal", "flatpak_element", "flatpak_telegram", "flatpak_zen_browser"]),
 ]
 
 
@@ -484,7 +663,7 @@ class HelperRunner(QObject):
                 self.text_ready.emit(line)
             rc = p.wait()
             self.text_ready.emit(f"[exit code: {rc}]\n")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.text_ready.emit(f"ERROR: {e}\n")
         finally:
             self.done.emit(rc)
@@ -565,7 +744,7 @@ class Polaris(QMainWindow):
         vbox.addLayout(title_row)
 
         subtitle = QLabel(
-            "Set up your Fedora 43 KDE workstation in a few clicks. "
+            "Set up your Fedora 43, 44, or 45 KDE workstation in a few clicks. "
             "New here? Hit <b>Recommended Setup</b> — it handles the essentials automatically. "
             "Then explore the tabs for more."
         )
@@ -694,31 +873,44 @@ class Polaris(QMainWindow):
 
         return tabs
 
-    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict = None):
+    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict | None = None):
         fid = f["id"]
 
         row = QFrame()
-        row.setObjectName("card")
+        row.setObjectName("appRow")
         row.setAttribute(Qt.WidgetAttribute.WA_Hover)
         row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         hl = QHBoxLayout(row)
         hl.setContentsMargins(10, 8, 10, 8)
-        hl.setSpacing(10)
+        hl.setSpacing(12)
+
+        icon, _sep, title_text = f["name"].partition(" ")
+        if not title_text:
+            icon, title_text = "✨", f["name"]
+        badge_color = _ICON_BADGE_COLORS[hash(fid) % len(_ICON_BADGE_COLORS)]
+        icon_lbl = QLabel(icon)
+        icon_lbl.setFixedSize(36, 36)
+        icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon_lbl.setStyleSheet(
+            f"background: {badge_color}; border-radius: 9px; font-size: 15px;"
+        )
+        hl.addWidget(icon_lbl)
 
         info = QWidget()
         info_vbox = QVBoxLayout(info)
         info_vbox.setContentsMargins(0, 0, 0, 0)
         info_vbox.setSpacing(2)
-        name_lbl = QLabel(f["name"])
-        name_lbl.setStyleSheet("font-weight: bold;")
+        name_lbl = QLabel(title_text)
+        name_lbl.setObjectName("rowTitle")
         desc_lbl = QLabel(f["desc"])
-        desc_lbl.setStyleSheet("color: palette(mid);")
+        desc_lbl.setObjectName("rowSubtitle")
         desc_lbl.setWordWrap(True)
         info_vbox.addWidget(name_lbl)
         info_vbox.addWidget(desc_lbl)
         hl.addWidget(info, 1)
 
         status_lbl = QLabel("Checking…")
+        status_lbl.setProperty("badge", "busy")
         status_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         status_lbl.setFixedWidth(120)
         hl.addWidget(status_lbl)
@@ -730,6 +922,7 @@ class Polaris(QMainWindow):
         hl.addWidget(spinner)
 
         action_btn = QPushButton("Install")
+        action_btn.setObjectName("installBtn")
         action_btn.setFixedWidth(90)
         action_btn.setEnabled(False)
         action_btn.clicked.connect(lambda _checked, i=fid: self.on_click(i))
@@ -770,14 +963,14 @@ class Polaris(QMainWindow):
 
     def _rpm_installed(self, pkg: str) -> bool:
         return subprocess.run(
-            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         ).returncode == 0
 
     def _repo_ids(self) -> set:
         try:
             p = subprocess.run(
                 ["dnf", "-q", "repolist", "--enabled"],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False,
             )
             ids = set()
             for ln in p.stdout.splitlines():
@@ -788,20 +981,20 @@ class Polaris(QMainWindow):
                 if parts:
                     ids.add(parts[0])
             return ids
-        except Exception:
+        except Exception:  # noqa: BLE001
             return set()
 
     def _service_enabled(self, svc: str) -> bool:
         return subprocess.run(
             ["systemctl", "is-enabled", svc],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
         ).returncode == 0
 
     def _flatpak_installed(self, appid: str) -> bool:
         for scope in ("--system", "--user"):
             if subprocess.run(
                 ["flatpak", "info", scope, appid],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
             ).returncode == 0:
                 return True
         return False
@@ -809,7 +1002,7 @@ class Polaris(QMainWindow):
     def _selinux_mode(self) -> str:
         try:
             return subprocess.check_output(["getenforce"], text=True).strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001
             return "unknown"
 
     def _selinux_config_mode(self) -> str:
@@ -821,7 +1014,7 @@ class Polaris(QMainWindow):
                 ln = line.strip()
                 if ln and not ln.startswith("#") and ln.upper().startswith("SELINUX="):
                     return ln.split("=", 1)[1].strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         return "unknown"
 
@@ -867,10 +1060,10 @@ class Polaris(QMainWindow):
             remote = check.get("remote", "flathub")
             try:
                 out = subprocess.run(
-                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5
+                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5, check=False
                 ).stdout
                 return remote in out
-            except Exception:
+            except Exception:  # noqa: BLE001
                 return False
         if kind == "file":
             return Path(check["path"]).exists()
@@ -887,19 +1080,16 @@ class Polaris(QMainWindow):
                 w = store.get(fid)
                 if w is None:
                     continue
-                if applied:
-                    w["status"].setText("✅  Installed")
-                    w["status"].setStyleSheet(_BADGE_ON)
-                    w["button"].setText("Remove")
-                    if not d["busy"]:
-                        w["button"].setStyleSheet(_BTN_REMOVE)
-                else:
-                    w["status"].setText("Available")
-                    w["status"].setStyleSheet(_BADGE_OFF)
-                    w["button"].setText("Install")
-                    if not d["busy"]:
-                        w["button"].setStyleSheet(_BTN_INSTALL)
                 if not d["busy"]:
+                    if applied:
+                        _set_badge(w["status"], "installed", "✅  Installed")
+                        w["button"].setText("Remove")
+                        w["button"].setObjectName("removeBtn")
+                    else:
+                        _set_badge(w["status"], "available", "Available")
+                        w["button"].setText("Install")
+                        w["button"].setObjectName("installBtn")
+                    _repolish(w["button"])
                     w["button"].setEnabled(not self.bundle_running)
 
         # SELinux button state
@@ -1016,7 +1206,7 @@ class Polaris(QMainWindow):
 
     # ── Busy state ─────────────────────────────────────────────────────────
 
-    def _set_busy(self, fid: str, busy: bool, status: str = None):
+    def _set_busy(self, fid: str, busy: bool, status: str | None = None):
         self.rows[fid]["busy"] = busy
         for store in (self.rows, self.all_rows):
             w = store.get(fid)
@@ -1024,8 +1214,7 @@ class Polaris(QMainWindow):
                 continue
             w["button"].setEnabled(not busy and not self.bundle_running)
             if status:
-                w["status"].setText(status)
-                w["status"].setStyleSheet(_BADGE_BUSY)
+                _set_badge(w["status"], "busy", status)
             w["spinner"].setVisible(busy)
             if busy:
                 w["spinner"].setText(_SPINNER_FRAMES[0])
@@ -1177,7 +1366,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Polaris")
     app.setDesktopFileName("polaris")
-    app.setStyleSheet(APP_STYLE)
+    app.setStyleSheet(_build_qss(_DARK if _detect_dark(app) else _LIGHT))
     icon_path = SYSTEM_ICON if Path(SYSTEM_ICON).exists() else LOCAL_ICON
     px = QPixmap(icon_path)
     if not px.isNull():
