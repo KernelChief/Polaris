@@ -341,6 +341,9 @@ Categories=Development;IDE;
 StartupWMClass=jetbrains-pycharm-ce
 DESKTOP
   chmod 0644 /usr/share/applications/pycharm-ce.desktop
+
+  trap - EXIT
+  rm -rf "${tmpdir}"
 }
 
 remove_pycharm_ce() {
