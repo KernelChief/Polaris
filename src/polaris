@@ -19,18 +19,29 @@
 
 import os
 import re
-import sys
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QScrollArea, QTabWidget, QLineEdit,
-    QPlainTextEdit, QFrame, QMessageBox, QSizePolicy,
-)
-from PySide6.QtCore import Qt, Signal, QObject, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QIcon, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 # ── Theme (Catppuccin-style dark / light, auto-detected) ───────────────────
 # Same token system as the AlmaLinux Creative Installer, adapted for Polaris.
@@ -87,7 +98,7 @@ def _detect_dark(app) -> bool:
                 for line in f:
                     if line.strip().lower().startswith("colorscheme="):
                         return "dark" in line.split("=", 1)[1].strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         try:
             with open(os.path.expanduser("~/.config/kdeglobals")) as f:
@@ -96,24 +107,25 @@ def _detect_dark(app) -> bool:
             if m:
                 r, g, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
                 return (r * 299 + g * 587 + b * 114) / 1000 < 128
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
     elif "GNOME" in de or "UNITY" in de:
         try:
             out = subprocess.run(
                 ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=2,
+                check=False,
             ).stdout.strip().strip("'\"")
             if out == "prefer-dark":
                 return True
             if out in ("default", "prefer-light"):
                 return False
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
     try:
         return app.palette().window().color().value() < 128
-    except Exception:
+    except Exception:  # noqa: BLE001
         return True
 
 
@@ -651,7 +663,7 @@ class HelperRunner(QObject):
                 self.text_ready.emit(line)
             rc = p.wait()
             self.text_ready.emit(f"[exit code: {rc}]\n")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.text_ready.emit(f"ERROR: {e}\n")
         finally:
             self.done.emit(rc)
@@ -861,7 +873,7 @@ class Polaris(QMainWindow):
 
         return tabs
 
-    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict = None):
+    def _add_row(self, f: dict, parent_layout: QVBoxLayout, target_store: dict | None = None):
         fid = f["id"]
 
         row = QFrame()
@@ -951,14 +963,14 @@ class Polaris(QMainWindow):
 
     def _rpm_installed(self, pkg: str) -> bool:
         return subprocess.run(
-            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            ["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         ).returncode == 0
 
     def _repo_ids(self) -> set:
         try:
             p = subprocess.run(
                 ["dnf", "-q", "repolist", "--enabled"],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False,
             )
             ids = set()
             for ln in p.stdout.splitlines():
@@ -969,20 +981,20 @@ class Polaris(QMainWindow):
                 if parts:
                     ids.add(parts[0])
             return ids
-        except Exception:
+        except Exception:  # noqa: BLE001
             return set()
 
     def _service_enabled(self, svc: str) -> bool:
         return subprocess.run(
             ["systemctl", "is-enabled", svc],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
         ).returncode == 0
 
     def _flatpak_installed(self, appid: str) -> bool:
         for scope in ("--system", "--user"):
             if subprocess.run(
                 ["flatpak", "info", scope, appid],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
             ).returncode == 0:
                 return True
         return False
@@ -990,7 +1002,7 @@ class Polaris(QMainWindow):
     def _selinux_mode(self) -> str:
         try:
             return subprocess.check_output(["getenforce"], text=True).strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001
             return "unknown"
 
     def _selinux_config_mode(self) -> str:
@@ -1002,7 +1014,7 @@ class Polaris(QMainWindow):
                 ln = line.strip()
                 if ln and not ln.startswith("#") and ln.upper().startswith("SELINUX="):
                     return ln.split("=", 1)[1].strip().lower()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         return "unknown"
 
@@ -1048,10 +1060,10 @@ class Polaris(QMainWindow):
             remote = check.get("remote", "flathub")
             try:
                 out = subprocess.run(
-                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5
+                    ["flatpak", "remotes"], capture_output=True, text=True, timeout=5, check=False
                 ).stdout
                 return remote in out
-            except Exception:
+            except Exception:  # noqa: BLE001
                 return False
         if kind == "file":
             return Path(check["path"]).exists()
@@ -1194,7 +1206,7 @@ class Polaris(QMainWindow):
 
     # ── Busy state ─────────────────────────────────────────────────────────
 
-    def _set_busy(self, fid: str, busy: bool, status: str = None):
+    def _set_busy(self, fid: str, busy: bool, status: str | None = None):
         self.rows[fid]["busy"] = busy
         for store in (self.rows, self.all_rows):
             w = store.get(fid)
